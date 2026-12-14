@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useHostel } from '../context/HostelContext';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 export function Settings() {
   const { resetDemoData } = useHostel();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
     <Stack spacing={3} sx={{ maxWidth: 600 }}>
@@ -27,12 +30,22 @@ export function Settings() {
             variant="outlined"
             color="warning"
             startIcon={<RestartAltIcon />}
-            onClick={resetDemoData}
+            onClick={() => setConfirmOpen(true)}
           >
             Reset Demo Data
           </Button>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        tone="warning"
+        title="Reset All Demo Data?"
+        description="This will remove all custom students, rooms, and ledger entries and restore the default sample data."
+        confirmLabel="Reset Data"
+        onConfirm={resetDemoData}
+        onClose={() => setConfirmOpen(false)}
+      />
     </Stack>
   );
 }

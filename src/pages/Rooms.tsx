@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogTitle,
   Grid,
+  IconButton,
   LinearProgress,
   MenuItem,
   Stack,
@@ -17,26 +18,54 @@ import {
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import { useHostel } from '../context/HostelContext';
+import EditIcon from '@mui/icons-material/Edit';
+import { useHostel, type Room } from '../context/HostelContext';
 
 export function Rooms() {
-  const { rooms, students, addRoom } = useHostel();
+  const { rooms, students, addRoom, updateRoom } = useHostel();
   const [open, setOpen] = useState(false);
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [name, setName] = useState('');
+  const [floor, setFloor] = useState('1st Floor');
   const [type, setType] = useState<'Dorm' | 'Private'>('Dorm');
   const [totalBeds, setTotalBeds] = useState('6');
-  const [monthlyRent, setMonthlyRent] = useState('250');
+  const [monthlyRent, setMonthlyRent] = useState('950');
 
-  const handleAddRoom = (e: React.FormEvent) => {
+  const openAdd = () => {
+    setEditingRoom(null);
+    setName('');
+    setFloor('1st Floor');
+    setType('Dorm');
+    setTotalBeds('6');
+    setMonthlyRent('950');
+    setOpen(true);
+  };
+
+  const openEdit = (room: Room) => {
+    setEditingRoom(room);
+    setName(room.name);
+    setFloor(room.floor || '1st Floor');
+    setType(room.type);
+    setTotalBeds(String(room.totalBeds));
+    setMonthlyRent(String(room.monthlyRent));
+    setOpen(true);
+  };
+
+  const handleSaveRoom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    addRoom({
+    const payload = {
       name: name.trim(),
+      floor: floor.trim() || '1st Floor',
       type,
       totalBeds: Math.max(1, Number(totalBeds) || 1),
-      monthlyRent: Math.max(1, Number(monthlyRent) || 200),
-    });
-    setName('');
+      monthlyRent: Math.max(1, Number(monthlyRent) || 900),
+    };
+    if (editingRoom) {
+      updateRoom(editingRoom.id, payload);
+    } else {
+      addRoom(payload);
+    }
     setOpen(false);
   };
 
@@ -50,10 +79,10 @@ export function Rooms() {
         <Box>
           <Typography variant="h5">Rooms & Beds</Typography>
           <Typography variant="body2" color="text.secondary">
-            Track bed capacity, monthly rent, and assigned students per room
+            Track bed capacity, floor numbers, monthly rent, and assigned students
           </Typography>
         </Box>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={openAdd}>
           Add Room
         </Button>
       </Stack>
@@ -70,14 +99,19 @@ export function Rooms() {
                 <CardContent>
                   <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                     <Typography variant="h6">{room.name}</Typography>
-                    <Chip
-                      label={isFull ? 'Full' : 'Available'}
-                      size="small"
-                      color={isFull ? 'default' : 'success'}
-                    />
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                      <Chip
+                        label={isFull ? 'Full' : 'Available'}
+                        size="small"
+                        color={isFull ? 'default' : 'success'}
+                      />
+                      <IconButton size="small" aria-label="Edit room" onClick={() => openEdit(room)}>
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </Stack>
                   </Stack>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                    {room.type} • ₹{room.monthlyRent}/mo per bed
+                    {room.floor || '1st Floor'} • {room.type} • ₹{room.monthlyRent}/mo per bed
                   </Typography>
                   <LinearProgress
                     variant="determinate"
@@ -96,18 +130,26 @@ export function Rooms() {
       </Grid>
 
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
-        <form onSubmit={handleAddRoom}>
-          <DialogTitle>Add New Room</DialogTitle>
+        <form onSubmit={handleSaveRoom}>
+          <DialogTitle>{editingRoom ? 'Edit Room' : 'Add New Room'}</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
               <TextField
                 label="Room Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Dorm D - 301"
+                placeholder="e.g. 6 Sharing Dorm (Lower Bed)"
                 required
                 fullWidth
                 autoFocus
+              />
+              <TextField
+                label="Floor Number"
+                value={floor}
+                onChange={(e) => setFloor(e.target.value)}
+                placeholder="e.g. Ground Floor, 1st Floor, 2nd Floor"
+                required
+                fullWidth
               />
               <TextField
                 select
@@ -140,7 +182,7 @@ export function Rooms() {
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" variant="contained">
-              Save Room
+              {editingRoom ? 'Update Room' : 'Save Room'}
             </Button>
           </DialogActions>
         </form>

@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 export interface Room {
   id: string;
   name: string;
+  floor: string;
   type: 'Dorm' | 'Private';
   totalBeds: number;
   monthlyRent: number;
@@ -37,16 +38,17 @@ interface HostelContextValue {
   checkoutStudent: (studentId: string) => void;
   recordPayment: (studentId: string, amount: number) => void;
   addRoom: (data: Omit<Room, 'id'>) => void;
+  updateRoom: (roomId: string, data: Omit<Room, 'id'>) => void;
   resetDemoData: () => void;
 }
 
 const STORAGE_KEY = 'stayledger_hostel_data_v1';
 
 const INITIAL_ROOMS: Room[] = [
-  { id: 'r1', name: 'Dorm A - 101', type: 'Dorm', totalBeds: 6, monthlyRent: 250 },
-  { id: 'r2', name: 'Dorm B - 102', type: 'Dorm', totalBeds: 8, monthlyRent: 220 },
-  { id: 'r3', name: 'Private - 201', type: 'Private', totalBeds: 2, monthlyRent: 450 },
-  { id: 'r4', name: 'Dorm C - 202', type: 'Dorm', totalBeds: 6, monthlyRent: 240 },
+  { id: 'r1', name: '6 Sharing Dorm (Lower Bed)', floor: '1st Floor', type: 'Dorm', totalBeds: 6, monthlyRent: 950 },
+  { id: 'r2', name: '6 Sharing Dorm (Upper Bed)', floor: '1st Floor', type: 'Dorm', totalBeds: 6, monthlyRent: 900 },
+  { id: 'r3', name: '4 Sharing Single Bed', floor: '2nd Floor', type: 'Dorm', totalBeds: 4, monthlyRent: 7300 },
+  { id: 'r4', name: 'Single Room', floor: '3rd Floor', type: 'Private', totalBeds: 1, monthlyRent: 9000 },
 ];
 
 const INITIAL_STUDENTS: Student[] = [
@@ -54,40 +56,40 @@ const INITIAL_STUDENTS: Student[] = [
     id: 's1',
     name: 'Aarav Patel',
     phone: '+91 98765 43210',
-    roomId: 'r2',
-    bedNumber: 'Bed 4',
+    roomId: 'r1',
+    bedNumber: 'Lower Bed 1',
     checkInDate: '2026-12-01',
-    monthlyRent: 220,
+    monthlyRent: 950,
     feeStatus: 'Paid',
   },
   {
     id: 's2',
     name: 'Maya Lin',
     phone: '+91 98111 22334',
-    roomId: 'r3',
+    roomId: 'r4',
     bedNumber: 'Bed 1',
     checkInDate: '2026-11-15',
-    monthlyRent: 450,
+    monthlyRent: 9000,
     feeStatus: 'Paid',
   },
   {
     id: 's3',
     name: 'Lucas Meyer',
     phone: '+91 97654 11223',
-    roomId: 'r1',
+    roomId: 'r3',
     bedNumber: 'Bed 2',
     checkInDate: '2026-11-20',
-    monthlyRent: 250,
+    monthlyRent: 7300,
     feeStatus: 'Pending',
   },
   {
     id: 's4',
     name: 'Sofia Rossi',
     phone: '+91 99887 66554',
-    roomId: 'r4',
-    bedNumber: 'Bed 1',
+    roomId: 'r2',
+    bedNumber: 'Upper Bed 1',
     checkInDate: '2026-12-05',
-    monthlyRent: 240,
+    monthlyRent: 900,
     feeStatus: 'Paid',
   },
 ];
@@ -96,27 +98,27 @@ const INITIAL_LEDGER: LedgerEntry[] = [
   {
     id: 'l1',
     studentName: 'Aarav Patel',
-    roomName: 'Dorm B - 102',
+    roomName: '6 Sharing Dorm (Lower Bed)',
     action: 'Check-in',
-    amount: 220,
+    amount: 950,
     date: '2026-12-14',
     status: 'Paid',
   },
   {
     id: 'l2',
     studentName: 'Maya Lin',
-    roomName: 'Private - 201',
+    roomName: 'Single Room',
     action: 'Rent Payment',
-    amount: 450,
+    amount: 9000,
     date: '2026-12-14',
     status: 'Paid',
   },
   {
     id: 'l3',
     studentName: 'Lucas Meyer',
-    roomName: 'Dorm A - 101',
+    roomName: '4 Sharing Single Bed',
     action: 'Rent Payment',
-    amount: 250,
+    amount: 7300,
     date: '2026-12-13',
     status: 'Pending',
   },
@@ -237,6 +239,10 @@ export function HostelProvider({ children }: { children: ReactNode }) {
     setRooms((prev) => [...prev, { ...data, id: `r-${Date.now()}` }]);
   };
 
+  const updateRoom = (roomId: string, data: Omit<Room, 'id'>) => {
+    setRooms((prev) => prev.map((r) => (r.id === roomId ? { ...data, id: roomId } : r)));
+  };
+
   const resetDemoData = () => {
     setRooms(INITIAL_ROOMS);
     setStudents(INITIAL_STUDENTS);
@@ -246,7 +252,7 @@ export function HostelProvider({ children }: { children: ReactNode }) {
 
   return (
     <HostelContext.Provider
-      value={{ rooms, students, ledger, addStudent, checkoutStudent, recordPayment, addRoom, resetDemoData }}
+      value={{ rooms, students, ledger, addStudent, checkoutStudent, recordPayment, addRoom, updateRoom, resetDemoData }}
     >
       {children}
     </HostelContext.Provider>

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Avatar,
   BottomNavigation,
@@ -21,6 +21,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../context/AuthContext';
+import { ConfirmDialog } from './ConfirmDialog';
 
 export type NavSection = 'overview' | 'rooms' | 'guests' | 'ledger' | 'settings';
 
@@ -42,6 +43,7 @@ export function Layout({ activeSection, onSelectSection, children }: LayoutProps
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user, logout } = useAuth();
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const visibleNavItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(user?.role ?? 'Warden')
   );
@@ -177,7 +179,7 @@ export function Layout({ activeSection, onSelectSection, children }: LayoutProps
               </Stack>
               <IconButton
                 aria-label="Logout"
-                onClick={logout}
+                onClick={() => setLogoutOpen(true)}
                 title="Sign Out"
                 sx={{
                   bgcolor: '#FFFFFF',
@@ -227,6 +229,16 @@ export function Layout({ activeSection, onSelectSection, children }: LayoutProps
           </BottomNavigation>
         </Paper>
       )}
+
+      <ConfirmDialog
+        open={logoutOpen}
+        tone="warning"
+        title="Sign Out?"
+        description="Are you sure you want to sign out of your StayLedger session?"
+        confirmLabel="Sign Out"
+        onConfirm={logout}
+        onClose={() => setLogoutOpen(false)}
+      />
     </Box>
   );
 }

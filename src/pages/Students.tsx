@@ -18,13 +18,18 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
-import { useHostel } from '../context/HostelContext';
+import { useHostel, type Student } from '../context/HostelContext';
 import { AddStudentDialog } from '../components/AddStudentDialog';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 export function Students() {
   const { students, rooms, recordPayment, checkoutStudent } = useHostel();
   const [search, setSearch] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'checkout' | 'pay';
+    student: Student;
+  } | null>(null);
 
   const filtered = students.filter((s) =>
     s.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -110,7 +115,7 @@ export function Students() {
                               size="small"
                               variant="outlined"
                               color="success"
-                              onClick={() => recordPayment(student.id, student.monthlyRent)}
+                              onClick={() => setConfirmAction({ type: 'pay', student })}
                             >
                               Mark Paid
                             </Button>
@@ -118,7 +123,7 @@ export function Students() {
                           <Button
                             size="small"
                             color="error"
-                            onClick={() => checkoutStudent(student.id)}
+                            onClick={() => setConfirmAction({ type: 'checkout', student })}
                           >
                             Check Out
                           </Button>
@@ -143,6 +148,30 @@ export function Students() {
       </Card>
 
       <AddStudentDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        tone={confirmAction?.type === 'pay' ? 'success' : 'danger'}
+        title={
+          confirmAction?.type === 'pay'
+            ? 'Confirm Rent Payment'
+            : 'Check Out Student?'
+        }
+        description={
+          confirmAction?.type === 'pay'
+            ? `Mark ₹${confirmAction.student.monthlyRent} rent as paid for ${confirmAction.student.name}?`
+            : `Are you sure you want to check out ${confirmAction?.student.name}? This will free up their bed and log a check-out in the ledger.`
+        }
+        confirmLabel={confirmAction?.type === 'pay' ? 'Mark Paid' : 'Check Out'}
+        onConfirm={() => {
+          if (!confirmAction) return;
+          if (confirmAction.type === 'pay') {
+            recordPayment(confirmAction.student.id, confirmAction.student.monthlyRent);
+          } else {
+            checkoutStudent(confirmAction.student.id);
+          }
+        }}
+        onClose={() => setConfirmAction(null)}
+      />
     </Stack>
   );
 }
