@@ -11,12 +11,8 @@ import {
   InputAdornment,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-import BadgeIcon from '@mui/icons-material/Badge';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { useAuth, type UserRole } from '../context/AuthContext';
@@ -24,33 +20,37 @@ import { useAuth, type UserRole } from '../context/AuthContext';
 export function Auth() {
   const { login, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [role, setRole] = useState<UserRole>('Owner');
   const [name, setName] = useState('');
   const [hostelName, setHostelName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSubmitting(true);
 
     if (mode === 'login') {
-      const res = login(email, password);
+      const res = await login(email, password);
       if (!res.ok) setError(res.error ?? 'Login failed.');
     } else {
       if (!name.trim()) {
         setError('Please enter your full name.');
+        setSubmitting(false);
         return;
       }
       if (password.length < 6) {
         setError('Password must be at least 6 characters.');
+        setSubmitting(false);
         return;
       }
-      const res = register({ name, email, password, role, hostelName });
+      const res = await register({ name, email, password, hostelName });
       if (!res.ok) setError(res.error ?? 'Registration failed.');
     }
+    setSubmitting(false);
   };
 
   const fillDemo = (demoRole: UserRole) => {
@@ -106,7 +106,7 @@ export function Auth() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
             {mode === 'login'
               ? 'Sign in to manage rooms, students, and hostel ledger.'
-              : 'Register as a Hostel Owner or Warden to get started.'}
+              : 'Create a Hostel Owner workspace. Wardens can be added inside Settings.'}
           </Typography>
 
           {error && (
@@ -119,28 +119,6 @@ export function Auth() {
             <Stack spacing={2}>
               {mode === 'register' && (
                 <>
-                  <Box>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, mb: 0.75, display: 'block' }}>
-                      Select Role
-                    </Typography>
-                    <ToggleButtonGroup
-                      value={role}
-                      exclusive
-                      fullWidth
-                      size="small"
-                      onChange={(_, val) => val && setRole(val)}
-                    >
-                      <ToggleButton value="Owner" sx={{ borderRadius: 3, py: 1 }}>
-                        <AdminPanelSettingsIcon fontSize="small" sx={{ mr: 0.75 }} />
-                        Hostel Owner
-                      </ToggleButton>
-                      <ToggleButton value="Warden" sx={{ borderRadius: 3, py: 1 }}>
-                        <BadgeIcon fontSize="small" sx={{ mr: 0.75 }} />
-                        Warden
-                      </ToggleButton>
-                    </ToggleButtonGroup>
-                  </Box>
-
                   <TextField
                     label="Full Name"
                     value={name}
@@ -153,7 +131,7 @@ export function Auth() {
                     label="Hostel Name"
                     value={hostelName}
                     onChange={(e) => setHostelName(e.target.value)}
-                    placeholder="e.g. StayLedger Residency"
+                    placeholder="e.g. East Fort Residency"
                     fullWidth
                     size="small"
                   />
@@ -195,8 +173,19 @@ export function Auth() {
                 }}
               />
 
-              <Button type="submit" variant="contained" size="large" fullWidth sx={{ py: 1.2 }}>
-                {mode === 'login' ? 'Sign In' : `Register as ${role}`}
+              <Button
+                type="submit"
+                variant="contained"
+                size="large"
+                fullWidth
+                disabled={submitting}
+                sx={{ py: 1.2 }}
+              >
+                {submitting
+                  ? 'Please wait...'
+                  : mode === 'login'
+                  ? 'Sign In'
+                  : 'Create Hostel Workspace'}
               </Button>
             </Stack>
           </form>

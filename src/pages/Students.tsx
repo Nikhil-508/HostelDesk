@@ -5,6 +5,7 @@ import {
   Card,
   CardContent,
   Chip,
+  IconButton,
   InputAdornment,
   Stack,
   Table,
@@ -14,15 +15,30 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import { useAuth } from '../context/AuthContext';
 import { useHostel, type Student } from '../context/HostelContext';
 import { AddStudentDialog } from '../components/AddStudentDialog';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
+function buildWhatsAppUrl(student: Student, hostelName: string): string | null {
+  const digits = student.phone.replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const fullNumber = digits.length === 10 ? `91${digits}` : digits;
+  const message =
+    student.feeStatus === 'Pending'
+      ? `Hi ${student.name}, friendly reminder from ${hostelName}: your monthly hostel rent of ₹${student.monthlyRent} is due. Please pay at your earliest convenience. Thank you!`
+      : `Hi ${student.name}, thank you for paying ₹${student.monthlyRent} hostel rent at ${hostelName}. Your fee status is marked Paid.`;
+  return `https://wa.me/${fullNumber}?text=${encodeURIComponent(message)}`;
+}
+
 export function Students() {
+  const { user } = useAuth();
   const { students, rooms, recordPayment, checkoutStudent } = useHostel();
   const [search, setSearch] = useState('');
   const [addOpen, setAddOpen] = useState(false);
@@ -31,10 +47,13 @@ export function Students() {
     student: Student;
   } | null>(null);
 
-  const filtered = students.filter((s) =>
-    s.name.toLowerCase().includes(search.toLowerCase()) ||
-    s.phone.toLowerCase().includes(search.toLowerCase())
+  const filtered = students.filter(
+    (s) =>
+      s.name.toLowerCase().includes(search.toLowerCase()) ||
+      s.phone.toLowerCase().includes(search.toLowerCase())
   );
+
+  const hostelName = user?.hostelName ?? 'Hostel';
 
   return (
     <Stack spacing={3}>
@@ -87,14 +106,16 @@ export function Students() {
               <TableBody>
                 {filtered.map((student) => {
                   const roomName = rooms.find((r) => r.id === student.roomId)?.name ?? '—';
+                  const waUrl = buildWhatsAppUrl(student, hostelName);
                   return (
                     <TableRow key={student.id} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           {student.name}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                           {student.phone}
+                          {student.idProof ? ` • ${student.idProof}` : ''}
                         </Typography>
                       </TableCell>
                       <TableCell>
@@ -109,7 +130,28 @@ export function Students() {
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                        <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
+                          {waUrl && (
+                            <Tooltip
+                              title={
+                                student.feeStatus === 'Pending'
+                                  ? 'Send WhatsApp Fee Reminder'
+                                  : 'Send WhatsApp Receipt'
+                              }
+                            >
+                              <IconButton
+                                size="small"
+                                component="a"
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                sx={{ color: '#059669' }}
+                                aria-label="Message on WhatsApp"
+                              >
+                                <WhatsAppIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
                           {student.feeStatus === 'Pending' && (
                             <Button
                               size="small"
@@ -152,9 +194,7 @@ export function Students() {
         open={Boolean(confirmAction)}
         tone={confirmAction?.type === 'pay' ? 'success' : 'danger'}
         title={
-          confirmAction?.type === 'pay'
-            ? 'Confirm Rent Payment'
-            : 'Check Out Student?'
+          confirmAction?.type === 'pay' ? 'Confirm Rent Payment' : 'Check Out Student?'
         }
         description={
           confirmAction?.type === 'pay'
@@ -165,9 +205,9 @@ export function Students() {
         onConfirm={() => {
           if (!confirmAction) return;
           if (confirmAction.type === 'pay') {
-            recordPayment(confirmAction.student.id, confirmAction.student.monthlyRent);
+            void recordPayment(confirmAction.student.id, confirmAction.student.monthlyRent);
           } else {
-            checkoutStudent(confirmAction.student.id);
+            void checkoutStudent(confirmAction.student.id);
           }
         }}
         onClose={() => setConfirmAction(null)}

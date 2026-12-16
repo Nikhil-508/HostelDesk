@@ -1,136 +1,91 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { apiRequest } from '../lib/api';
 
 export type UserRole = 'Owner' | 'Warden';
 
 export interface AuthUser {
   id: string;
+  hostelId?: string;
   name: string;
   email: string;
   role: UserRole;
   hostelName: string;
 }
 
-interface StoredUser extends AuthUser {
-  password: string;
+interface AuthResult {
+  ok: boolean;
+  error?: string;
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
+  loading: boolean;
+  login: (email: string, password: string) => Promise<AuthResult>;
   register: (data: {
     name: string;
     email: string;
     password: string;
-    role: UserRole;
     hostelName: string;
-  }) => { ok: boolean; error?: string };
-  logout: () => void;
+  }) => Promise<AuthResult>;
+  logout: () => Promise<void>;
 }
-
-const USERS_KEY = 'stayledger_users_v1';
-const SESSION_KEY = 'stayledger_session_v1';
-
-const DEFAULT_USERS: StoredUser[] = [
-  {
-    id: 'u-owner',
-    name: 'Hostel Owner',
-    email: 'owner@stayledger.com',
-    password: 'password123',
-    role: 'Owner',
-    hostelName: 'StayLedger Residency',
-  },
-  {
-    id: 'u-warden',
-    name: 'Chief Warden',
-    email: 'warden@stayledger.com',
-    password: 'password123',
-    role: 'Warden',
-    hostelName: 'StayLedger Residency',
-  },
-];
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [users, setUsers] = useState<StoredUser[]>(() => {
-    const saved = localStorage.getItem(USERS_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return DEFAULT_USERS;
-      }
-    }
-    return DEFAULT_USERS;
-  });
-
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    const saved = localStorage.getItem(SESSION_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  });
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  }, [users]);
+    let active = true;
+    apiRequest<{ user: AuthUser | null }>('/api/auth/me').then((res) => {
+      if (!active) return;
+      if (res.ok && res.data) {
+        setUser(res.data.user);
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(SESSION_KEY);
+  const login = async (email: string, password: string): Promise<AuthResult> => {
+    const res = await apiRequest<{ user: AuthUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok || !res.data) {
+      return { ok: false, error: res.error ?? 'Login failed.' };
     }
-  }, [user]);
-
-  const login = (email: string, password: string) => {
-    const found = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password
-    );
-    if (!found) {
-      return { ok: false, error: 'Invalid email or password.' };
-    }
-    const { password: _, ...safeUser } = found;
-    setUser(safeUser);
+    setUser(res.data.user);
     return { ok: true };
   };
 
-  const register = (data: {
+  const register = async (data: {
     name: string;
     email: string;
     password: string;
-    role: UserRole;
     hostelName: string;
-  }) => {
-    const exists = users.some(
-      (u) => u.email.toLowerCase() === data.email.trim().toLowerCase()
-    );
-    if (exists) {
-      return { ok: false, error: 'An account with this email already exists.' };
+  }): Promise<AuthResult> => {
+    const res = await apiRequest<{ user: AuthUser }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    if (!res.ok || !res.data) {
+      return { ok: false, error: res.error ?? 'Registration failed.' };
     }
-    const newUser: StoredUser = {
-      id: `u-${Date.now()}`,
-      name: data.name.trim(),
-      email: data.email.trim().toLowerCase(),
-      password: data.password,
-      role: data.role,
-      hostelName: data.hostelName.trim() || 'StayLedger Residency',
-    };
-    setUsers((prev) => [...prev, newUser]);
-    const { password: _, ...safeUser } = newUser;
-    setUser(safeUser);
+    setUser(res.data.user);
     return { ok: true };
   };
 
-  const logout = () => setUser(null);
+  const logout = async () => {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+    setUser(null);
+  };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

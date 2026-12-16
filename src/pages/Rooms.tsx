@@ -51,7 +51,7 @@ export function Rooms() {
     setOpen(true);
   };
 
-  const handleSaveRoom = (e: React.FormEvent) => {
+  const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     const payload = {
@@ -61,12 +61,12 @@ export function Rooms() {
       totalBeds: Math.max(1, Number(totalBeds) || 1),
       monthlyRent: Math.max(1, Number(monthlyRent) || 900),
     };
-    if (editingRoom) {
-      updateRoom(editingRoom.id, payload);
-    } else {
-      addRoom(payload);
+    const res = editingRoom
+      ? await updateRoom(editingRoom.id, payload)
+      : await addRoom(payload);
+    if (res.ok) {
+      setOpen(false);
     }
-    setOpen(false);
   };
 
   return (

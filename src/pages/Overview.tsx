@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -27,7 +28,7 @@ import { AddStudentDialog } from '../components/AddStudentDialog';
 import { RecordPaymentDialog } from '../components/RecordPaymentDialog';
 
 export function Overview() {
-  const { rooms, students, ledger } = useHostel();
+  const { rooms, students, ledger, loading, error } = useHostel();
   const { user } = useAuth();
   const isOwner = user?.role === 'Owner';
   const [addOpen, setAddOpen] = useState(false);
@@ -37,15 +38,24 @@ export function Overview() {
   const occupiedBeds = students.length;
   const occupancyPct = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
 
+  const [currentMonth] = useState(() =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })
+      .format(new Date())
+      .slice(0, 7)
+  );
+
   const monthlyRevenue = ledger
-    .filter((l) => l.status === 'Paid')
+    .filter((l) => l.status === 'Paid' && l.date.startsWith(currentMonth))
     .reduce((sum, l) => sum + l.amount, 0);
 
   const pendingStudents = students.filter((s) => s.feeStatus === 'Pending');
   const pendingDues = pendingStudents.reduce((sum, s) => sum + s.monthlyRent, 0);
 
   return (
-    <Grid container spacing={2.5}>
+    <Stack spacing={2}>
+      {error && <Alert severity="error">{error}</Alert>}
+      {loading && <LinearProgress sx={{ borderRadius: 999 }} />}
+      <Grid container spacing={2.5}>
       {/* Left Pastel Hero Column */}
       <Grid size={{ xs: 12, lg: 4 }}>
         <Card
@@ -67,7 +77,7 @@ export function Overview() {
 
             <Box sx={{ mb: 3 }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                {isOwner ? 'Collected Revenue' : 'Available Beds'}
+                {isOwner ? 'This Month Collected' : 'Available Beds'}
               </Typography>
               <Stack
                 direction="row"
@@ -369,5 +379,6 @@ export function Overview() {
       <AddStudentDialog open={addOpen} onClose={() => setAddOpen(false)} />
       <RecordPaymentDialog open={payOpen} onClose={() => setPayOpen(false)} />
     </Grid>
+    </Stack>
   );
 }

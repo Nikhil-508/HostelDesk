@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -18,15 +19,31 @@ interface RecordPaymentDialogProps {
 
 export function RecordPaymentDialog({ open, onClose }: RecordPaymentDialogProps) {
   const { students, recordPayment } = useHostel();
-  const [studentId, setStudentId] = useState(students[0]?.id ?? '');
-  const [amount, setAmount] = useState('250');
+  const [studentId, setStudentId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const selectedStudent = students.find((s) => s.id === studentId) ?? students[0];
+  const displayAmount = amount || (selectedStudent ? String(selectedStudent.monthlyRent) : '');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudent) return;
-    recordPayment(selectedStudent.id, Number(amount) || selectedStudent.monthlyRent);
+    setError('');
+    setSubmitting(true);
+
+    const res = await recordPayment(
+      selectedStudent.id,
+      Number(displayAmount) || selectedStudent.monthlyRent
+    );
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setError(res.error ?? 'Could not save payment.');
+      return;
+    }
+    setAmount('');
     onClose();
   };
 
@@ -36,6 +53,7 @@ export function RecordPaymentDialog({ open, onClose }: RecordPaymentDialogProps)
         <DialogTitle>Record Rent Payment</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
             <TextField
               select
               label="Select Student"
@@ -56,7 +74,7 @@ export function RecordPaymentDialog({ open, onClose }: RecordPaymentDialogProps)
             <TextField
               label="Amount (₹)"
               type="number"
-              value={amount}
+              value={displayAmount}
               onChange={(e) => setAmount(e.target.value)}
               required
               fullWidth
@@ -64,9 +82,15 @@ export function RecordPaymentDialog({ open, onClose }: RecordPaymentDialogProps)
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={!selectedStudent}>
-            Save Payment
+          <Button onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={!selectedStudent || submitting}
+          >
+            {submitting ? 'Saving...' : 'Save Payment'}
           </Button>
         </DialogActions>
       </form>

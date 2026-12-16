@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -20,25 +21,49 @@ export function AddStudentDialog({ open, onClose }: AddStudentDialogProps) {
   const { rooms, students, addStudent } = useHostel();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [roomId, setRoomId] = useState(rooms[0]?.id ?? '');
+  const [guardianPhone, setGuardianPhone] = useState('');
+  const [idProof, setIdProof] = useState('');
+  const [roomId, setRoomId] = useState('');
   const [bedNumber, setBedNumber] = useState('Bed 1');
+  const [depositAmount, setDepositAmount] = useState('');
   const [feeStatus, setFeeStatus] = useState<'Paid' | 'Pending'>('Paid');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const selectedRoom = rooms.find((r) => r.id === roomId) ?? rooms[0];
+  const selectedRoom =
+    rooms.find((r) => r.id === roomId) ??
+    rooms.find((r) => students.filter((s) => s.roomId === r.id).length < r.totalBeds) ??
+    rooms[0];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !selectedRoom) return;
-    addStudent({
+    setError('');
+    setSubmitting(true);
+
+    const res = await addStudent({
       name: name.trim(),
       phone: phone.trim() || 'N/A',
+      guardianPhone: guardianPhone.trim() || undefined,
+      idProof: idProof.trim() || undefined,
       roomId: selectedRoom.id,
       bedNumber: bedNumber.trim() || 'Bed 1',
       monthlyRent: selectedRoom.monthlyRent,
+      depositAmount: depositAmount ? Math.max(0, Number(depositAmount) || 0) : undefined,
       feeStatus,
     });
+
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.error ?? 'Failed to add student.');
+      return;
+    }
+
     setName('');
     setPhone('');
+    setGuardianPhone('');
+    setIdProof('');
+    setDepositAmount('');
     setBedNumber('Bed 1');
     setFeeStatus('Paid');
     onClose();
@@ -50,6 +75,12 @@ export function AddStudentDialog({ open, onClose }: AddStudentDialogProps) {
         <DialogTitle>Add Student / Check-in</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
+            {rooms.length === 0 && (
+              <Alert severity="info">
+                Please add at least one room in the Rooms tab before checking in a student.
+              </Alert>
+            )}
             <TextField
               label="Student Full Name"
               value={name}
@@ -66,11 +97,26 @@ export function AddStudentDialog({ open, onClose }: AddStudentDialogProps) {
               fullWidth
             />
             <TextField
+              label="Guardian / Parent Phone (Optional)"
+              value={guardianPhone}
+              onChange={(e) => setGuardianPhone(e.target.value)}
+              placeholder="+91 98765 00000"
+              fullWidth
+            />
+            <TextField
+              label="ID Proof / Aadhaar Last 4 (Optional)"
+              value={idProof}
+              onChange={(e) => setIdProof(e.target.value)}
+              placeholder="e.g. Aadhaar XXXX-1234"
+              fullWidth
+            />
+            <TextField
               select
               label="Assign Room"
               value={selectedRoom?.id ?? ''}
               onChange={(e) => setRoomId(e.target.value)}
               fullWidth
+              disabled={rooms.length === 0}
             >
               {rooms.map((room) => {
                 const occupied = students.filter((s) => s.roomId === room.id).length;
@@ -82,12 +128,22 @@ export function AddStudentDialog({ open, onClose }: AddStudentDialogProps) {
                 );
               })}
             </TextField>
-            <TextField
-              label="Bed Number"
-              value={bedNumber}
-              onChange={(e) => setBedNumber(e.target.value)}
-              fullWidth
-            />
+            <Stack direction="row" spacing={1.5}>
+              <TextField
+                label="Bed Number"
+                value={bedNumber}
+                onChange={(e) => setBedNumber(e.target.value)}
+                fullWidth
+              />
+              <TextField
+                label="Deposit (₹)"
+                type="number"
+                value={depositAmount}
+                onChange={(e) => setDepositAmount(e.target.value)}
+                placeholder="0"
+                fullWidth
+              />
+            </Stack>
             <TextField
               select
               label="Initial Fee Status"
@@ -101,9 +157,15 @@ export function AddStudentDialog({ open, onClose }: AddStudentDialogProps) {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="contained">
-            Add Student
+          <Button onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={submitting || !selectedRoom}
+          >
+            {submitting ? 'Saving...' : 'Add Student'}
           </Button>
         </DialogActions>
       </form>

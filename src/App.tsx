@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CssBaseline, ThemeProvider } from '@mui/material';
+import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
 import { theme } from './theme';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { HostelProvider } from './context/HostelContext';
@@ -12,12 +12,20 @@ import { Settings } from './pages/Settings';
 import { Auth } from './pages/Auth';
 
 function AppContent() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
 
   useEffect(() => {
     setActiveSection('overview');
   }, [user?.id]);
+
+  if (loading) {
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
 
   if (!user) {
     return <Auth />;
